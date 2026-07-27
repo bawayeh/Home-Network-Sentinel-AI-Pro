@@ -1,0 +1,44 @@
+
+<!doctype html><html lang="ar" dir="rtl"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Home Network Sentinel AI Pro</title>
+<link rel="stylesheet" href="/static/style.css"></head><body>
+<header><div><h1>Home Network Sentinel <span>AI Pro</span></h1>
+<p>مراقبة دفاعية ذكية للشبكة المنزلية — التحليل يبقى على جهازك</p></div>
+<div class="engine">{{ "Nmap متاح" if nmap else "وضع الفحص الاحتياطي" }}</div></header>
+<main>
+<section class="panel controls">
+<form method="post" action="/scan"><label>نطاق الشبكة</label>
+<input name="network" value="{{network}}" required>
+<button {% if state.running %}disabled{% endif %}>بدء فحص آمن</button></form>
+<div class="status"><b id="msg">{{state.message}}</b><progress id="prog" max="100" value="{{state.progress}}"></progress></div>
+</section>
+<section class="stats">
+<div><strong>{{devices|length}}</strong><span>الأجهزة</span></div>
+<div><strong>{{devices|selectattr("severity","equalto","حرج")|list|length}}</strong><span>حرجة</span></div>
+<div><strong>{{devices|selectattr("is_new","equalto",1)|list|length}}</strong><span>جديدة</span></div>
+<div><strong>{{scan.engine if scan else "-"}}</strong><span>محرك الفحص</span></div>
+</section>
+<section class="panel">
+<div class="sectionhead"><h2>نتائج التحليل</h2><a href="/export.csv">تصدير CSV</a></div>
+<div class="tablewrap"><table><thead><tr><th>الجهاز</th><th>النوع</th><th>المنافذ</th><th>درجة الخطر</th><th>التفسير</th><th>الثقة</th><th>إجراء</th></tr></thead>
+<tbody>{% for d in devices %}
+<tr class="sev-{{d.severity}}">
+<td><b>{{d.ip}}</b><small>{{d.hostname or "غير معروف"}}<br>{{d.mac}}{% if d.vendor %}<br>{{d.vendor}}{% endif %}</small></td>
+<td>{{d.device_type}}{% if d.is_new %}<em>جديد</em>{% endif %}</td>
+<td class="ports">{{d.ports|join(", ") if d.ports else "—"}}</td>
+<td><div class="score">{{d.final_score}}</div><span class="badge">{{d.severity}}</span></td>
+<td><ul>{% for r in d.reasons %}<li>{{r}}</li>{% endfor %}</ul></td>
+<td>{{d.confidence|round|int}}%</td>
+<td>{% if d.trusted %}<form method="post" action="/untrust/{{d.mac}}"><button class="ghost">إلغاء الثقة</button></form>
+{% else %}<form method="post" action="/trust/{{d.mac}}"><button class="ghost">اعتباره موثوقاً</button></form>{% endif %}</td>
+</tr>{% else %}<tr><td colspan="7" class="empty">ابدأ أول فحص لعرض الأجهزة.</td></tr>{% endfor %}</tbody></table></div>
+</section>
+<section class="notice"><b>حدود مهمة:</b> النتيجة مؤشر احتمالي وليست إثبات تجسس. الكاميرات غير المتصلة بالشبكة وبرامج التجسس داخل الهاتف تحتاج فحصاً مختلفاً.</section>
+</main>
+<script>
+async function poll(){try{let r=await fetch('/api/status');let s=await r.json();
+document.getElementById('msg').textContent=s.message;document.getElementById('prog').value=s.progress;
+if(s.running)setTimeout(poll,1200);else if({{ 'true' if state.running else 'false' }})location.reload();}catch(e){}}
+{% if state.running %}poll();{% endif %}
+</script></body></html>
